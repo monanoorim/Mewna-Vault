@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mewna's Vault</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { background: linear-gradient(135deg, #ff9ebb 0%, #a3c9ff 50%, #c1a0ff 100%); color: #1e1b4b; min-height: 100vh; padding-bottom: 4rem; }
+        .card-box { background: rgba(255, 255, 255, 0.75); border: 3px solid rgba(255, 255, 255, 0.8); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .gradient-btn { background: linear-gradient(to right, #db2777, #6366f1); }
+        .gradient-save { background: linear-gradient(to right, #10b981, #059669); }
+        .gradient-load { background: linear-gradient(to right, #0ea5e9, #0284c7); }
+        .gradient-text { background: linear-gradient(to right, #db2777, #6366f1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .emerald-text { color: #059669; font-weight: 900; }
+        @keyframes marquee { 0% { transform: translateX(0%); } 100% { transform: translateX(-50%); } }
+        .marquee-track { display: flex; width: max-content; animation: marquee 60s linear infinite; }
+    </style>
+</head>
+<body>
+
+    <div class="w-full bg-black/60 text-white overflow-hidden py-2 shadow-lg mb-8">
+        <div class="max-w-7xl mx-auto px-4 flex items-center gap-6">
+            <div class="text-[12px] font-black tracking-widest whitespace-nowrap">✦ LIVE INDEX ✦</div>
+            <div class="relative w-full overflow-hidden">
+                <div id="ticker-marquee" class="marquee-track gap-6 text-[10px] font-bold text-white">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-4 max-w-7xl">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-10 bg-white/70 p-6 rounded-3xl border-4 border-white/50 shadow-xl gap-6">
+            <div>
+                <h1 class="text-3xl font-black gradient-text drop-shadow-sm tracking-tight">Mewna's Vault</h1>
+                <p class="text-sm font-medium text-pink-700/70 mt-1">Track your wishlist cards with live TCGPlayer Market Data</p>
+            </div>
+            <div class="flex gap-4">
+                <div class="bg-white px-4 py-2 rounded-xl text-green-700 font-bold text-sm shadow-md">Owned: <span id="actual-value">$0.00</span></div>
+                <div class="bg-white px-4 py-2 rounded-xl text-red-700 font-bold text-sm shadow-md">Wishlist: <span id="wishlist-value">$0.00</span></div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div id="left-column" class="lg:col-span-7 space-y-6">
+                <section class="card-box p-6 rounded-3xl">
+                    <h2 class="text-lg font-black text-purple-900 mb-4 uppercase tracking-widest">🎀 Discover Cards 🎀</h2>
+                    <div class="flex flex-col gap-2">
+                        <input type="text" id="search-input" placeholder="Search Pokémon..." class="w-full bg-white border border-gray-300 rounded-xl px-4 py-2 text-sm font-bold shadow-inner text-purple-900 placeholder-gray-400">
+                        <button id="search-btn" class="w-full gradient-btn text-white font-black py-2 rounded-xl text-sm shadow-lg">Search</button>
+                    </div>
+                </section>
+                <section id="search-results-section" class="card-box p-6 rounded-3xl hidden">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-black text-purple-800 uppercase tracking-widest">✨ Search Results ✨</h2>
+                        <button onclick="clearSearch()" class="text-gray-400 hover:text-gray-600 font-black text-xl">✕</button>
+                    </div>
+                    <div id="search-results-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+                </section>
+                <section id="vault-section" class="card-box p-6 rounded-3xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-black text-purple-800 uppercase tracking-widest">💗 My Vault 💗</h2>
+                        <div class="flex gap-2 items-center">
+                            <select id="sort-order" onchange="render()" class="bg-white border border-gray-300 rounded-lg px-2 py-1 text-[10px] font-bold text-purple-900">
+                                <option value="asc">Price: Low-High</option>
+                                <option value="desc">Price: High-Low</option>
+                            </select>
+                            <button onclick="exportXLSX()" class="bg-purple-100 px-3 py-1 rounded-lg text-[10px] font-bold text-purple-900 hover:bg-purple-200 transition">📄 Excel</button>
+                        </div>
+                    </div>
+                    <div id="favorites-grid"></div>
+                </section>
+            </div>
+
+            <div id="right-column" class="lg:col-span-5 space-y-6">
+                <section class="card-box p-4 rounded-xl">
+                    <h2 class="text-lg font-black text-purple-800 mb-4 uppercase tracking-widest">☁️ Cloud Sync ☁️</h2>
+                    <input type="text" id="sync-id" placeholder="Enter Code..." class="w-full bg-white border border-gray-300 rounded-lg px-2 py-1 mb-2 font-bold text-xs text-purple-900 placeholder-gray-400">
+                    <div class="flex gap-2">
+                        <button onclick="saveSync()" class="flex-1 gradient-save text-white py-1 rounded-lg font-black text-xs">Save</button>
+                        <button onclick="loadSync()" class="flex-1 gradient-load text-white py-1 rounded-lg font-black text-xs">Load</button>
+                    </div>
+                </section>
+                <section class="card-box p-6 rounded-3xl">
+                    <h2 class="text-lg font-black text-purple-800 uppercase tracking-widest">🌸 Cozy & Cutesy 🌸</h2>
+                    <p class="text-[10px] text-gray-500 mb-4 italic">Precious, cute, and special Pokémon cards for your collection.</p>
+                    <div id="cutesy-shelf" class="space-y-3">Loading...</div>
+                </section>
+                <section class="card-box p-6 rounded-3xl">
+                    <h2 class="text-lg font-black text-purple-800 uppercase tracking-widest">🧸 Holy Grails 🧸</h2>
+                    <p class="text-[10px] text-gray-500 mb-4 italic">Rare, legendary, and highly sought-after cards.</p>
+                    <div id="grail-shelf" class="space-y-3">Loading...</div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const app = initializeApp({ projectId: "poke-vault-sync" });
+        const db = getFirestore(app);
+
+        let portfolio = JSON.parse(localStorage.getItem('poke_portfolio_split') || '[]');
+        let currentResults = [];
+        let cozyCards = [], grailCards = [];
+
+        async function fetchCards(q, pageSize = 20, orderBy = "") {
+            try { 
+                const url = `https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=${pageSize}${orderBy ? '&orderBy=' + orderBy : ''}`;
+                const r = await fetch(url); 
+                if(!r.ok) return null;
+                const d = await r.json(); 
+                return d.data || [];
+            } catch(e) { return null; }
+        }
+
+        window.exportXLSX = () => {
+            const data = portfolio.map(c => ({ Name: c.name, Type: c.type, Price: c.price, Set: c.set, Image: c.img }));
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "MewnaVault");
+            XLSX.writeFile(wb, "mewna_vault.xlsx");
+        };
+
+        window.addCard = (id, name, img, price, type, set) => {
+            portfolio.push({ id, name, img, price, type, set });
+            localStorage.setItem('poke_portfolio_split', JSON.stringify(portfolio));
+            render();
+        };
+
+        window.removeCard = (id) => {
+            portfolio = portfolio.filter(c => c.id !== id);
+            localStorage.setItem('poke_portfolio_split', JSON.stringify(portfolio));
+            render();
+        };
+
+        window.clearSearch = () => {
+            document.getElementById('search-results-section').classList.add('hidden');
+            document.getElementById('search-input').value = '';
+            currentResults = [];
+            render();
+        };
+
+        window.render = () => {
+            const vaultGrid = document.getElementById('favorites-grid');
+            const sortOrder = document.getElementById('sort-order').value;
+            const sortFn = (a, b) => sortOrder === 'asc' ? a.price - b.price : b.price - a.price;
+            const owned = portfolio.filter(p => p.type === 'owned').sort(sortFn);
+            const wish = portfolio.filter(p => p.type === 'wish').sort(sortFn);
+            
+            vaultGrid.innerHTML = `
+                <div class="mb-6"><h3 class="text-xs font-black text-green-800 mb-2 uppercase">Owned (${owned.length})</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${owned.map(c => renderGridItem(c)).join('')}</div>
+                </div>
+                <div><h3 class="text-xs font-black text-red-800 mb-2 uppercase">Wishlist (${wish.length})</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${wish.map(c => renderGridItem(c)).join('')}</div>
+                </div>
+            `;
+            renderSearch();
+            renderSidebar('cutesy-shelf', cozyCards);
+            renderSidebar('grail-shelf', grailCards);
+            const ownedSum = portfolio.filter(p => p.type === 'owned').reduce((a,b) => a + (b.price || 0), 0);
+            const wishSum = portfolio.filter(p => p.type === 'wish').reduce((a,b) => a + (b.price || 0), 0);
+            document.getElementById('actual-value').innerText = `$${ownedSum.toFixed(2)}`;
+            document.getElementById('wishlist-value').innerText = `$${wishSum.toFixed(2)}`;
+        }
+
+        function renderGridItem(c) {
+            return `
+                <div class="bg-white p-2 rounded-lg border shadow-sm text-center">
+                    <img src="${c.img}" class="w-16 h-20 mx-auto rounded shadow-sm mb-1">
+                    <div class="font-bold text-[10px] truncate">${c.name}</div>
+                    <div class="emerald-text text-[9px] font-bold">$${c.price.toFixed(2)}</div>
+                    <button onclick="removeCard('${c.id}')" class="mt-1 w-full bg-red-50 text-red-400 text-[9px] py-0.5 rounded font-bold">Remove</button>
+                </div>
+            `;
+        }
+
+        function renderSearch() {
+            const searchGrid = document.getElementById('search-results-grid');
+            if(currentResults === null) {
+                searchGrid.innerHTML = '<p class="col-span-full text-center text-xs text-red-600 font-bold">API Not Responsive</p>';
+            } else {
+                searchGrid.innerHTML = currentResults.filter(r => !portfolio.find(p => p.id === r.id)).map(c => `
+                    <div class="bg-white/80 p-3 rounded-xl shadow border border-white">
+                        <img src="${c.images.small}" class="w-full h-auto rounded mb-2">
+                        <div class="font-bold text-purple-900 truncate text-[10px]">${c.name}</div>
+                        <div class="emerald-text text-[9px] mb-2">$${(c.tcgplayer?.prices?.normal?.market || 0).toFixed(2)}</div>
+                        <div class="flex gap-1">
+                            <button onclick="addCard('${c.id}', '${c.name.replace(/'/g, "")}', '${c.images.small}', ${c.tcgplayer?.prices?.normal?.market || 0}, 'owned', '${c.set.name}')" class="flex-1 bg-pink-100 text-pink-700 py-1 rounded font-bold text-[8px]">Own</button>
+                            <button onclick="addCard('${c.id}', '${c.name.replace(/'/g, "")}', '${c.images.small}', ${c.tcgplayer?.prices?.normal?.market || 0}, 'wish', '${c.set.name}')" class="flex-1 bg-purple-100 text-purple-700 py-1 rounded font-bold text-[8px]">Wish</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderSidebar(id, data) {
+            const el = document.getElementById(id);
+            if(!data) { el.innerHTML = '<p class="text-[10px] text-red-600 font-bold italic">API Not Responsive</p>'; return; }
+            el.innerHTML = data.filter(r => !portfolio.find(p => p.id === r.id)).slice(0, 3).map(c => `
+                <div class="flex items-center gap-3 bg-white/50 p-2 rounded-xl border border-white shadow-sm">
+                    <img src="${c.images.small}" class="w-10 h-14 rounded shadow-sm">
+                    <div class="flex-1 overflow-hidden">
+                        <div class="font-bold text-[10px] truncate text-purple-900">${c.name}</div>
+                        <div class="emerald-text text-[9px] font-bold">$${(c.tcgplayer?.prices?.normal?.market || 0).toFixed(2)}</div>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <button onclick="addCard('${c.id}', '${c.name.replace(/'/g, "")}', '${c.images.small}', ${c.tcgplayer?.prices?.normal?.market || 0}, 'owned', '${c.set.name}')" class="bg-pink-100 text-pink-700 text-[9px] px-2 py-0.5 rounded font-bold">Own</button>
+                        <button onclick="addCard('${c.id}', '${c.name.replace(/'/g, "")}', '${c.images.small}', ${c.tcgplayer?.prices?.normal?.market || 0}, 'wish', '${c.set.name}')" class="bg-purple-100 text-purple-700 text-[9px] px-2 py-0.5 rounded font-bold">Wish</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function init() {
+            const [cozy, grail] = await Promise.all([ 
+                fetchCards('name:Mew'), 
+                fetchCards('rarity:"Rare Holo"*', 10, '-tcgplayer.prices.normal.market') 
+            ]);
+            cozyCards = cozy; grailCards = grail; render();
+            const ticker = await fetchCards('rarity:"Rare"', 20);
+            if(ticker) document.getElementById('ticker-marquee').innerHTML = [...ticker].map(c => `<span class="flex gap-2 text-white">${c.name} <span class="emerald-text">$${(c.tcgplayer?.prices?.normal?.market || 0).toFixed(2)}</span></span>`).join('');
+            else document.getElementById('ticker-marquee').innerText = "API Not Responsive";
+        }
+
+        document.getElementById('search-btn').onclick = async () => {
+            const q = document.getElementById('search-input').value;
+            currentResults = await fetchCards(`name:${q}*`, 100);
+            document.getElementById('search-results-section').classList.remove('hidden');
+            render();
+        };
+
+        window.saveSync = async () => { 
+            const id = document.getElementById('sync-id').value; 
+            if(!id) return alert("Enter a Sync ID");
+            try {
+                await setDoc(doc(db, 'profiles', id), { portfolio });
+                alert("Vault saved to cloud successfully!");
+            } catch(e) { console.error(e); alert("Save failed: Check console for errors."); }
+        };
+        
+        window.loadSync = async () => { 
+            const id = document.getElementById('sync-id').value; 
+            try {
+                const snap = await getDoc(doc(db, 'profiles', id)); 
+                if(snap.exists()) { portfolio = snap.data().portfolio; localStorage.setItem('poke_portfolio_split', JSON.stringify(portfolio)); render(); alert("Vault loaded!"); }
+                else alert("ID not found.");
+            } catch(e) { console.error(e); alert("Load failed."); }
+        };
+
+        init();
+    </script>
+</body>
+</html>
